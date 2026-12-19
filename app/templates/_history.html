@@ -1,0 +1,6 @@
+<h2>Muayene geçmişi</h2>
+{% if history %}<ol class="history">{% for h in history %}<li {% if examination_id and h.examination_id == examination_id %}class="current"{% endif %}>
+  <time datetime="{{ h.examined_at.isoformat() }}">{{ h.examined_at|day }}</time>
+  <div><h3>{{ h.diagnosis }}</h3><p>{{ h.complaint }}</p>{% if h.notes %}<p>{{ h.notes }}</p>{% endif %}
+  {% if h.medicines %}<ul>{% for m in h.medicines %}<li><strong>{{ m.medicine }}</strong> {{ m.strength }} {{ FORMS[m.form] }}: {{ m.dose }}, günde {{ m.times_per_day }} kez, {{ m.duration_days }} gün</li>{% endfor %}</ul>{% endif %}</div>
+</li>{% endfor %}</ol>{% else %}<p class="empty">Bu hasta için kaydettiğiniz bir muayene yok.</p>{% endif %}

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}{% from '_icon.html' import icon %}
+{% block title %}{{ visit.patient_name }}{% endblock %}
+{% block content %}
+{% macro row(item) %}<div class="rx-row">
+  <label>İlaç<select name="medicine_id"><option value="">Seçin</option>{% for m in medicines %}<option value="{{ m.medicine_id }}" {% if item.medicine_id == m.medicine_id|string %}selected{% endif %}>{{ m.name }} {{ m.strength }} {{ FORMS[m.form] }}</option>{% endfor %}</select></label>
+  <label>Doz<input name="dose" value="{{ item.dose or '' }}" maxlength="50" placeholder="1 tablet"></label>
+  <label>Günde<input name="times_per_day" type="number" min="1" max="12" value="{{ item.times_per_day or 1 }}"></label>
+  <label>Gün<input name="duration_days" type="number" min="1" max="365" value="{{ item.duration_days or 7 }}"></label>
+</div>{% endmacro %}
+<div class="head"><div><h1>{{ visit.patient_name }}</h1><p class="muted">{{ visit.start_at|day }}, {{ visit.start_at|time }} <span class="tag {{ visit.status }}">{{ STATUS[visit.status] }}</span></p></div>
+  <a class="button quiet" href="/calendar?day={{ visit.start_at.date() }}">Takvime dön</a></div>
+{% include '_patient_card.html' %}
+{% if can_examine %}
+<form class="exam" method="post">
+  <h2>Muayene</h2>
+  <label>Şikâyet<textarea name="complaint" rows="2" required>{{ form.complaint or '' }}</textarea></label>
+  <label>Tanı<input name="diagnosis" value="{{ form.diagnosis or '' }}" maxlength="200" required></label>
+  <label>Notlar (isteğe bağlı)<textarea name="notes" rows="2">{{ form.notes or '' }}</textarea></label>
+  <h2>Reçete <small class="muted">isteğe bağlı</small></h2>
+  <div id="rx-rows">{% for item in items %}{{ row(item) }}{% endfor %}</div>
+  <template id="rx-template">{{ row({}) }}</template>
+  <div class="actions"><button type="button" class="quiet" id="rx-add">{{ icon('plus') }}İlaç ekle</button><button>Muayeneyi kaydet</button></div>
+</form>
+{% elif visit.status == 'scheduled' %}<p class="empty spaced">Muayene formu randevu günü açılır.</p>{% endif %}
+{% include '_history.html' %}
+{% endblock %}

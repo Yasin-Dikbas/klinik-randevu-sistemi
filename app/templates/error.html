@@ -1,0 +1,4 @@
+{% extends 'base.html' %}
+{% block title %}Hata {{ code }}{% endblock %}
+{% block content %}<h1>{{ text }}</h1><p class="muted">Hata kodu {{ code }}</p><p><a class="button" href="/">Ana sayfaya dön</a></p>{% endblock %}
+{% block public %}<main class="lonely">{{ self.content() }}</main>{% endblock %}

@@ -1,0 +1,5 @@
+<dl class="facts">
+  <div><dt>TC kimlik no</dt><dd class="code">{{ patient.national_id }}</dd></div><div><dt>Telefon</dt><dd class="code">{{ patient.phone }}</dd></div>
+  <div><dt>Yaş</dt><dd>{{ patient.age }}</dd></div><div><dt>Cinsiyet</dt><dd>{{ 'Kadın' if patient.gender == 'F' else 'Erkek' }}</dd></div>
+  <div><dt>Kan grubu</dt><dd>{{ patient.blood_type or 'Bilinmiyor' }}</dd></div>
+</dl>

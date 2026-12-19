@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% from '_icon.html' import icon %}
+{% block title %}Yeni randevu{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ start|day }}, {{ start|time }}</h1><p class="muted">{{ doctor.title }} {{ doctor.first_name }} {{ doctor.last_name }} · {{ doctor.department }}</p></div>
+  <a class="button quiet" href="/appointments?day={{ start.date() }}&department={{ doctor.department_id }}">Takvime dön</a></div>
+<form class="search" method="post" action="/appointments/new">
+  <input type="hidden" name="doctor_id" value="{{ doctor.doctor_id }}"><input type="hidden" name="start" value="{{ start.isoformat() }}">
+  <label>Hasta adı veya TC kimlik no<input type="search" name="q" value="{{ q }}" minlength="2" autocomplete="off" required autofocus></label>
+  <button>{{ icon('search') }}Hasta ara</button>
+  <a class="button quiet" href="/patients/new?doctor_id={{ doctor.doctor_id }}&start={{ start.isoformat() }}">{{ icon('plus') }}Yeni hasta</a>
+</form>
+{% with action = 'book' %}{% include '_patient_table.html' %}{% endwith %}
+{% endblock %}

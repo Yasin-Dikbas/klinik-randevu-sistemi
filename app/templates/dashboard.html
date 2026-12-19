@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}Genel bakış{% endblock %}
+{% block content %}
+<div class="head"><h1>Genel bakış</h1><form method="post" action="/dashboard/refresh"><button class="quiet">Aylık istatistikleri yenile</button></form></div>
+<dl class="stats">
+  <div><dt>Bugünkü randevu</dt><dd>{{ today.total|num }}</dd><dd class="muted">{{ today.completed|num }} tamamlandı</dd></div>
+  <div><dt>Yaklaşan randevu</dt><dd>{{ upcoming|num }}</dd><dd class="muted">tüm doktorlar</dd></div>
+  <div><dt>Son 30 gün muayene</dt><dd>{{ completed|num }}</dd><dd class="muted">gelmeme oranı %{{ no_show_rate|dec }}</dd></div>
+  <div><dt>Kayıtlı hasta</dt><dd>{{ patients|num }}</dd><dd class="muted">toplam</dd></div>
+</dl>
+<section class="panel"><h2>Aylık tamamlanan muayene</h2>
+  <div class="chart" role="group" aria-label="Aylık tamamlanan muayene sayısı">
+    <div class="axis" aria-hidden="true"><span>{{ scale|num }}</span><span>{{ (scale // 2)|num }}</span><span>0</span></div>
+    <div class="bars">{% for m in months %}<div class="bar {% if m.month == current_month %}partial{% endif %}" tabindex="0" role="img" aria-label="{{ m.month|month }}: {{ m.completed|num }}">
+      <i style="height:{{ '%.2f'|format(100 * m.completed / scale) }}%">{% if m.completed == top %}<b>{{ m.completed|num }}</b>{% endif %}</i>
+      <span class="tip">{{ m.month|month }}<strong>{{ m.completed|num }} muayene</strong>{{ m.no_show|num }} gelmedi, {{ m.cancelled|num }} iptal{% if m.month == current_month %}<br>Ay devam ediyor{% endif %}</span>
+      <em aria-hidden="true">{% if loop.index0 % 3 == 0 %}{{ (m.month|month)[:3] }} {{ m.month.strftime('%y') }}{% endif %}</em></div>{% endfor %}</div>
+  </div>
+  <details><summary>Tablo olarak göster</summary><div class="scroll"><table class="list"><thead><tr><th>Ay</th><th class="n">Tamamlanan</th><th class="n">Gelmedi</th><th class="n">İptal</th></tr></thead><tbody>{% for m in months|reverse %}<tr><td>{{ m.month|month }}</td><td class="n">{{ m.completed|num }}</td><td class="n">{{ m.no_show|num }}</td><td class="n">{{ m.cancelled|num }}</td></tr>{% endfor %}</tbody></table></div></details>
+</section>
+<div class="two">
+  <section class="panel"><h2>Bölümler</h2><div class="scroll"><table class="list"><thead><tr><th>Bölüm</th><th class="n">Doktor</th><th class="n">Randevu</th><th class="n">Hasta</th><th class="n">Gelmeme</th></tr></thead><tbody>{% for d in departments %}<tr><td>{{ d.department }}</td><td class="n">{{ d.doctor_count }}</td><td class="n">{{ d.appointment_count|num }}</td><td class="n">{{ d.patient_count|num }}</td><td class="n">%{{ d.no_show_percent|dec }}</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="panel"><h2>Doktor yoğunluğu <small class="muted">son 30 gün</small></h2><div class="scroll tall"><table class="list"><thead><tr><th>Doktor</th><th class="n">Muayene</th><th class="n">Gelmedi</th><th class="n">Yaklaşan</th></tr></thead><tbody>{% for d in doctors %}<tr><td>{{ d.doctor_name }}<small class="muted">{{ d.department }}</small></td><td class="n">{{ d.completed_last_30_days }}</td><td class="n">{{ d.no_show_last_30_days }}</td><td class="n">{{ d.upcoming }}</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% from '_icon.html' import icon %}
+{% block title %}Hastalar{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ 'Hastalarım' if user.role == 'doctor' else 'Hastalar' }}</h1>
+  <p class="muted">{% if user.role == 'doctor' %}Yalnızca sizden randevu almış hastalar listelenir.{% elif user.role == 'secretary' %}Kimlik ve telefon bilgileri maskeli gösterilir.{% else %}Ad veya TC kimlik numarasıyla arayın.{% endif %}</p></div>
+  {% if user.role != 'doctor' %}<a class="button" href="/patients/new">{{ icon('plus') }}Yeni hasta</a>{% endif %}</div>
+<form class="search" method="post" action="/patients/search">
+  <label>Hasta adı veya TC kimlik no<input type="search" name="q" value="{{ q }}" minlength="2" autocomplete="off" required></label>
+  <button>{{ icon('search') }}Hasta ara</button>
+</form>
+{% with action = 'open' if user.role == 'doctor' else '' %}{% include '_patient_table.html' %}{% endwith %}
+{% endblock %}

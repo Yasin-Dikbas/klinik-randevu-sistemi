@@ -1,0 +1,9 @@
+{% if patients is not none %}{% if patients %}
+<div class="scroll"><table class="list">
+  <thead><tr><th>Hasta</th><th>TC kimlik no</th><th>Telefon</th><th class="n">Yaş</th><th>Cinsiyet</th>{% if action %}<th><span class="sr">İşlem</span></th>{% endif %}</tr></thead>
+  <tbody>{% for p in patients %}<tr><td><strong>{{ p.first_name }} {{ p.last_name }}</strong></td><td class="code">{{ p.national_id }}</td><td class="code">{{ p.phone }}</td><td class="n">{{ p.age }}</td><td>{{ 'Kadın' if p.gender == 'F' else 'Erkek' }}</td>
+    {% if action == 'book' %}<td class="n"><form method="post" action="/appointments"><input type="hidden" name="patient_id" value="{{ p.patient_id }}"><input type="hidden" name="doctor_id" value="{{ doctor.doctor_id }}"><input type="hidden" name="start" value="{{ start.isoformat() }}"><button>Randevu ver</button></form></td>
+    {% elif action == 'open' %}<td class="n"><a class="button quiet" href="/patients/{{ p.patient_id }}">Dosyayı aç</a></td>{% endif %}</tr>{% endfor %}</tbody>
+</table></div>
+{% if patients|length == 50 %}<p class="muted">İlk 50 sonuç gösteriliyor. Aramayı daraltın.</p>{% endif %}
+{% else %}<p class="empty">Eşleşen hasta yok. Ad soyadın bir kısmını ya da 11 haneli TC kimlik numarasını yazın.</p>{% endif %}{% endif %}

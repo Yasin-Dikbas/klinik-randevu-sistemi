@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% from '_icon.html' import icon %}
+{% block title %}Takvimim{% endblock %}
+{% block content %}
+<div class="head"><div><h1>{{ days[0]|day }} haftası</h1><p class="muted">{{ count }} randevu</p></div>
+  <form class="filters" method="get" data-autosubmit>
+    <a class="button quiet" href="?day={{ previous }}" aria-label="Önceki hafta">{{ icon('left') }}</a>
+    <input type="date" name="day" value="{{ monday }}" aria-label="Hafta" required>
+    <a class="button quiet" href="?day={{ following }}" aria-label="Sonraki hafta">{{ icon('right') }}</a>
+    <a class="button quiet" href="/calendar">Bugün</a>
+  </form></div>
+<div class="scroll"><table class="grid">
+  <thead><tr><th scope="col">Saat</th>{% for d in days %}<th scope="col" {% if d == today %}class="today"{% endif %}>{{ d|weekday }}<small>{{ d|day }}</small></th>{% endfor %}</tr></thead>
+  <tbody>{% for slot in SLOTS %}<tr {% if slot == '13:00' %}class="after-break"{% endif %}><th scope="row">{{ slot }}</th>
+    {% for d in days %}{% set a = booked.get((d, slot)) %}<td>{% if a %}<a class="slot {{ a.status }}" href="/visits/{{ a.appointment_id }}">{{ a.patient_name }}{% if a.status == 'no_show' %}<small>{{ STATUS[a.status] }}</small>{% endif %}</a>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}{{ patient.first_name }} {{ patient.last_name }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ patient.first_name }} {{ patient.last_name }}</h1><a class="button quiet" href="/patients">Hastalara dön</a></div>
+{% include '_patient_card.html' %}{% include '_history.html' %}
+{% endblock %}

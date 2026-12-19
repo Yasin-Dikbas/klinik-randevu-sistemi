@@ -1,0 +1,96 @@
+erDiagram
+    departments ||--o{ doctors : "has"
+    app_users |o--o| doctors : "logs in as"
+    app_users |o--o{ appointments : "creates"
+    app_users |o--o{ audit_log : "performs"
+    patients ||--o{ appointments : "books"
+    doctors ||--o{ appointments : "attends"
+    appointments ||--o| examinations : "results in"
+    examinations ||--o{ prescriptions : "produces"
+    prescriptions ||--o{ prescription_items : "contains"
+    medicines ||--o{ prescription_items : "listed in"
+
+    app_users {
+        integer user_id PK
+        varchar username UK
+        varchar password_hash
+        varchar role
+        boolean is_active
+        timestamptz created_at
+    }
+    departments {
+        integer department_id PK
+        varchar name UK
+        smallint floor
+    }
+    doctors {
+        integer doctor_id PK
+        integer user_id FK, UK
+        integer department_id FK
+        varchar license_no UK
+        varchar title
+        varchar first_name
+        varchar last_name
+        boolean is_active
+    }
+    patients {
+        integer patient_id PK
+        char national_id UK
+        varchar first_name
+        varchar last_name
+        date birth_date
+        char gender
+        varchar blood_type
+        char phone
+        varchar email
+        timestamptz created_at
+    }
+    appointments {
+        integer appointment_id PK
+        integer patient_id FK
+        integer doctor_id FK
+        integer created_by FK
+        timestamptz start_at
+        timestamptz end_at
+        varchar status
+        varchar cancel_reason
+        timestamptz created_at
+    }
+    examinations {
+        integer examination_id PK
+        integer appointment_id FK, UK
+        text complaint
+        varchar diagnosis
+        text notes
+        timestamptz examined_at
+    }
+    medicines {
+        integer medicine_id PK
+        char barcode UK
+        varchar name
+        varchar form
+        varchar strength
+    }
+    prescriptions {
+        integer prescription_id PK
+        integer examination_id FK
+        varchar prescription_no UK
+        timestamptz issued_at
+    }
+    prescription_items {
+        integer prescription_id PK, FK
+        integer medicine_id PK, FK
+        varchar dose
+        smallint times_per_day
+        smallint duration_days
+    }
+    audit_log {
+        bigint log_id PK
+        integer user_id FK
+        varchar table_name
+        integer record_id
+        varchar operation
+        jsonb old_data
+        jsonb new_data
+        timestamptz changed_at
+    }

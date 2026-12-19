@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Yeni hasta{% endblock %}
+{% block content %}
+<div class="head"><h1>Yeni hasta</h1></div>
+<form class="fields" method="post" action="/patients">
+  {% if doctor_id and start %}<input type="hidden" name="doctor_id" value="{{ doctor_id }}"><input type="hidden" name="start" value="{{ start.isoformat() }}">{% endif %}
+  <label>Ad<input name="first_name" value="{{ form.first_name or '' }}" maxlength="50" required></label>
+  <label>Soyad<input name="last_name" value="{{ form.last_name or '' }}" maxlength="50" required></label>
+  <label>TC kimlik no<input name="national_id" value="{{ form.national_id or '' }}" inputmode="numeric" pattern="[1-9][0-9]{10}" title="11 haneli, 0 ile başlamayan numara" maxlength="11" autocomplete="off" required></label>
+  <label>Telefon<input name="phone" value="{{ form.phone or '' }}" type="tel" pattern="05[0-9]{9}" title="05 ile başlayan 11 hane" placeholder="05001234567" maxlength="11" required></label>
+  <label>Doğum tarihi<input type="date" name="birth_date" value="{{ form.birth_date or '' }}" min="1900-01-01" required></label>
+  <label>Cinsiyet<select name="gender" required><option value="">Seçin</option><option value="F" {% if form.gender == 'F' %}selected{% endif %}>Kadın</option><option value="M" {% if form.gender == 'M' %}selected{% endif %}>Erkek</option></select></label>
+  <label>Kan grubu (isteğe bağlı)<select name="blood_type"><option value="">Bilinmiyor</option>{% for b in ['A+','A-','B+','B-','AB+','AB-','0+','0-'] %}<option {% if form.blood_type == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
+  <label>E-posta (isteğe bağlı)<input type="email" name="email" value="{{ form.email or '' }}" maxlength="120"></label>
+  <div class="actions"><button>Hastayı kaydet</button></div>
+</form>
+{% endblock %}

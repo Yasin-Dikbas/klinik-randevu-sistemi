@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% from '_icon.html' import icon %}
+{% block title %}Randevular{% endblock %}
+{% block content %}
+<div class="head">
+  <div><h1>{{ day|day }}</h1><p class="muted">{{ day|weekday }} · {{ booked_count }} randevu, {{ free_count }} boş saat</p></div>
+  <form class="filters" method="get" data-autosubmit>
+    <a class="button quiet" href="?day={{ previous }}&department={{ department }}" aria-label="Önceki iş günü">{{ icon('left') }}</a>
+    <input type="date" name="day" value="{{ day }}" aria-label="Tarih" required>
+    <a class="button quiet" href="?day={{ following }}&department={{ department }}" aria-label="Sonraki iş günü">{{ icon('right') }}</a>
+    <select name="department" aria-label="Bölüm">{% for d in departments %}<option value="{{ d.department_id }}" {% if d.department_id == department %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+    <noscript><button>Göster</button></noscript>
+  </form>
+</div>
+{% if day.weekday() > 4 %}<p class="empty">Klinik hafta sonu kapalı. <a href="?day={{ following }}&department={{ department }}">{{ following|day }} gününe git</a></p>
+{% else %}
+<div class="scroll"><table class="grid">
+  <thead><tr><th scope="col">Saat</th>{% for d in doctors %}<th scope="col">{{ d.title }} {{ d.first_name }} {{ d.last_name }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for slot in SLOTS %}<tr {% if slot == '13:00' %}class="after-break"{% endif %}><th scope="row">{{ slot }}</th>
+    {% for d in doctors %}{% set a = booked.get((d.doctor_id, slot)) %}<td>
+      {% if a and a.status == 'scheduled' %}<button class="slot scheduled" data-cancel="{{ a.appointment_id }}" data-name="{{ a.patient_name }}" data-info="{{ slot }} · TC {{ a.national_id }} · Tel {{ a.phone }}">{{ a.patient_name }}</button>
+      {% elif a %}<span class="slot {{ a.status }}">{{ a.patient_name }}<small>{{ STATUS[a.status] }}</small></span>
+      {% elif (d.doctor_id, slot) in free %}<a class="slot free" href="/appointments/new?doctor_id={{ d.doctor_id }}&start={{ day }}T{{ slot }}" aria-label="{{ slot }}, {{ d.first_name }} {{ d.last_name }}: randevu ver">{{ icon('plus') }}Randevu ver</a>
+      {% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+<dialog id="cancel-dialog" aria-labelledby="cancel-name">
+  <form method="post">
+    <h2 id="cancel-name"></h2><p class="muted" id="cancel-info"></p>
+    <input type="hidden" name="day" value="{{ day }}"><input type="hidden" name="department" value="{{ department }}">
+    <label>İptal nedeni<input name="reason" maxlength="200" list="reasons" required></label>
+    <datalist id="reasons"><option>Hasta talebi<option>Doktor izinli<option>Hastaya ulaşılamadı</datalist>
+    <div class="actions"><button type="button" class="quiet" data-close>Vazgeç</button><button class="danger">Randevuyu iptal et</button></div>
+  </form>
+</dialog>
+{% endif %}
+{% endblock %}

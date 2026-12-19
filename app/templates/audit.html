@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}İşlem kaydı{% endblock %}
+{% block content %}
+<div class="head"><div><h1>İşlem kaydı</h1><p class="muted">Son 100 değişiklik. Kayıtlar veritabanı tarafından otomatik tutulur.</p></div>
+  <form class="filters" data-autosubmit><select name="table" aria-label="Kayıt türü"><option value="">Tüm kayıtlar</option>{% for key, label in TABLES.items() %}<option value="{{ key }}" {% if key == table %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><noscript><button>Göster</button></noscript></form></div>
+{% if logs %}<div class="scroll"><table class="list"><thead><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Kayıt</th><th>Değişiklik</th></tr></thead>
+<tbody>{% for l in logs %}<tr><td>{{ l.changed_at|day }}, {{ l.changed_at|time }}</td><td>{{ l.username or 'Veritabanı' }}</td><td>{{ OPERATIONS[l.operation] }}</td><td>{{ TABLES.get(l.table_name, l.table_name) }} #{{ l.record_id }}</td>
+  <td>{% for key, old, new in l.changes %}<div><span class="code">{{ key }}</span>: {{ '–' if old is none else old }} → {{ '–' if new is none else new }}</div>{% endfor %}</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="empty">Henüz kayıt yok. Randevu, hasta veya muayene değiştiğinde burada görünür.</p>{% endif %}
+{% endblock %}

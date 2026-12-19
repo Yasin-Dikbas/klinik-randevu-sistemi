@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Giriş{% endblock %}
+{% block public %}
+<main class="login">
+  <section class="login-intro">
+    <img src="/static/favicon.svg" alt="" width="44" height="44">
+    <h1>Klinik Randevu</h1>
+    <p>Randevu, muayene ve reçeteler tek yerde.</p>
+  </section>
+  <form class="login-form" method="post" action="/login">
+    <h2>Giriş yap</h2>
+    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    <label>Kullanıcı adı<input name="username" value="{{ username or '' }}" autocomplete="username" autocapitalize="none" required autofocus></label>
+    <label>Şifre<input type="password" name="password" autocomplete="current-password" required></label>
+    <button>Giriş yap</button>
+  </form>
+</main>
+{% endblock %}
