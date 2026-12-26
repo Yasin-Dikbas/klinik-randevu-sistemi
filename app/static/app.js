@@ -5,6 +5,9 @@ const dialog = document.getElementById('cancel-dialog');
 if (dialog) {
   document.querySelectorAll('[data-cancel]').forEach(button => button.addEventListener('click', () => {
     dialog.querySelector('form').action = `/appointments/${button.dataset.cancel}/cancel`;
+    const noShow = dialog.querySelector('.no-show');
+    noShow.formAction = `/appointments/${button.dataset.cancel}/no-show`;
+    noShow.hidden = !('started' in button.dataset);
     document.getElementById('cancel-name').textContent = button.dataset.name;
     document.getElementById('cancel-info').textContent = button.dataset.info;
     dialog.showModal();

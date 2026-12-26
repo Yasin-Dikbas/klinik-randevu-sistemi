@@ -17,7 +17,7 @@
   <thead><tr><th scope="col">Saat</th>{% for d in doctors %}<th scope="col">{{ d.title }} {{ d.first_name }} {{ d.last_name }}</th>{% endfor %}</tr></thead>
   <tbody>{% for slot in SLOTS %}<tr {% if slot == '13:00' %}class="after-break"{% endif %}><th scope="row">{{ slot }}</th>
     {% for d in doctors %}{% set a = booked.get((d.doctor_id, slot)) %}<td>
-      {% if a and a.status == 'scheduled' %}<button class="slot scheduled" data-cancel="{{ a.appointment_id }}" data-name="{{ a.patient_name }}" data-info="{{ slot }} · TC {{ a.national_id }} · Tel {{ a.phone }}">{{ a.patient_name }}</button>
+      {% if a and a.status == 'scheduled' %}<button class="slot scheduled" data-cancel="{{ a.appointment_id }}" {% if a.started %}data-started{% endif %} data-name="{{ a.patient_name }}" data-info="{{ slot }} · TC {{ a.national_id }} · Tel {{ a.phone }}">{{ a.patient_name }}</button>
       {% elif a %}<span class="slot {{ a.status }}">{{ a.patient_name }}<small>{{ STATUS[a.status] }}</small></span>
       {% elif (d.doctor_id, slot) in free %}<a class="slot free" href="/appointments/new?doctor_id={{ d.doctor_id }}&start={{ day }}T{{ slot }}" aria-label="{{ slot }}, {{ d.first_name }} {{ d.last_name }}: randevu ver">{{ icon('plus') }}Randevu ver</a>
       {% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
@@ -28,7 +28,7 @@
     <input type="hidden" name="day" value="{{ day }}"><input type="hidden" name="department" value="{{ department }}">
     <label>İptal nedeni<input name="reason" maxlength="200" list="reasons" required></label>
     <datalist id="reasons"><option>Hasta talebi<option>Doktor izinli<option>Hastaya ulaşılamadı</datalist>
-    <div class="actions"><button type="button" class="quiet" data-close>Vazgeç</button><button class="danger">Randevuyu iptal et</button></div>
+    <div class="actions"><button type="button" class="quiet" data-close>Vazgeç</button><button class="danger">Randevuyu iptal et</button><button class="quiet no-show" formnovalidate hidden>Gelmedi</button></div>
   </form>
 </dialog>
 {% endif %}

@@ -90,6 +90,9 @@ a.completed:hover{background:#dfe6e6}
 dialog{width:min(440px,calc(100vw - 32px));padding:24px;border:0;border-radius:12px;color:var(--ink);box-shadow:0 20px 60px #12262a40}
 dialog::backdrop{background:#12262a80}
 dialog form{display:grid;gap:16px}
+/* Last in the markup so that Enter in the reason field still cancels. */
+dialog .no-show{order:-1;margin-right:auto}
+dialog .no-show[hidden]{display:none}
 
 /* Patient and visit */
 .facts{display:flex;flex-wrap:wrap;gap:16px 40px;padding:16px 20px;margin-bottom:32px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}

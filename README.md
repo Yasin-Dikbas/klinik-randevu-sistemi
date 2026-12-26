@@ -13,7 +13,7 @@ YZM 3107 - Veritabanı Yönetim Sistemleri dersi projesidir. İşler [Trello pan
 
 - 10 tablo, 3NF; PK, FK, UNIQUE, CHECK, EXCLUDE ve NOT NULL kısıtları
 - Çakışan randevuları veritabanında engelleyen `EXCLUDE` kısıtı
-- 7 view, 1 materialized view, 5 stored procedure, kullanıcı tanımlı fonksiyonlar ve işlem kaydı trigger'ları
+- 7 view, 1 materialized view, 6 stored procedure, kullanıcı tanımlı fonksiyonlar ve işlem kaydı trigger'ları
 - 3 rol, satır bazlı güvenlik (RLS), TC ve telefon maskeleme
 - Ölçülmüş [indeks ve performans çalışması](docs/performance.md)
 

@@ -57,7 +57,7 @@ GRANT SELECT (patient_id), INSERT (national_id, first_name, last_name, birth_dat
     ON patients TO clinic_secretary;
 GRANT INSERT, UPDATE (status, cancel_reason) ON appointments TO clinic_secretary;
 GRANT EXECUTE ON FUNCTION available_slots, find_patient TO clinic_secretary;
-GRANT EXECUTE ON PROCEDURE create_appointment, cancel_appointment TO clinic_secretary;
+GRANT EXECUTE ON PROCEDURE create_appointment, cancel_appointment, mark_no_show TO clinic_secretary;
 
 -- Doctor: unmasked data, limited to their own patients by the policies below.
 GRANT SELECT ON patients, appointments, examinations, prescriptions, prescription_items, medicines,
@@ -74,7 +74,7 @@ GRANT SELECT, INSERT, UPDATE (status, cancel_reason) ON appointments TO clinic_a
 GRANT SELECT (user_id, username, role, is_active, created_at), INSERT, UPDATE ON app_users TO clinic_admin;
 GRANT SELECT ON audit_log, v_patients_masked, v_daily_appointments, v_doctor_workload, v_department_stats TO clinic_admin;
 GRANT EXECUTE ON FUNCTION available_slots, find_patient TO clinic_admin;
-GRANT EXECUTE ON PROCEDURE create_appointment, cancel_appointment TO clinic_admin;
+GRANT EXECUTE ON PROCEDURE create_appointment, cancel_appointment, mark_no_show TO clinic_admin;
 
 ALTER TABLE patients           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE appointments       ENABLE ROW LEVEL SECURITY;

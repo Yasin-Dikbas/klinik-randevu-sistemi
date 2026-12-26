@@ -34,6 +34,16 @@ BEGIN
     END IF;
 END $$;
 
+CREATE OR REPLACE PROCEDURE mark_no_show(p_appointment_id integer)
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE appointments SET status = 'no_show'
+    WHERE appointment_id = p_appointment_id AND status = 'scheduled' AND start_at <= now();
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Yalnızca saati gelmiş, planlanmış randevu "gelmedi" olarak işaretlenebilir.' USING ERRCODE = 'P0001';
+    END IF;
+END $$;
+
 -- Saves the examination and closes the appointment together, or neither.
 CREATE OR REPLACE PROCEDURE complete_examination(
     p_appointment_id integer, p_complaint text, p_diagnosis text, p_notes text, INOUT p_examination_id integer DEFAULT NULL)

@@ -68,6 +68,7 @@ BEGIN
         ('clinic_doctor',    'SELECT * FROM app_users'),
         ('clinic_doctor',    'SELECT * FROM v_department_stats'),
         ('clinic_secretary', 'CALL refresh_statistics()'),
+        ('clinic_doctor',    'CALL mark_no_show(1)'),
         ('clinic_doctor',    'SELECT * FROM mv_monthly_stats'),
         ('clinic_doctor',    'UPDATE patients SET phone = ''05000000009'''),
         ('clinic_doctor',    format('INSERT INTO examinations (appointment_id, complaint, diagnosis) VALUES (%s, ''x'', ''y'')', v_other_appt)),

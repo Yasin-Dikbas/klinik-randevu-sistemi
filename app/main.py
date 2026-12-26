@@ -158,7 +158,7 @@ def appointments(request: Request, day: date | None = None, department: int | No
         doctors = conn.execute(
             "SELECT * FROM doctors WHERE department_id = %s AND is_active ORDER BY last_name", (department,)).fetchall()
         booked = conn.execute(
-            """SELECT a.appointment_id, a.doctor_id, a.start_at, a.status,
+            """SELECT a.appointment_id, a.doctor_id, a.start_at, a.status, a.start_at <= now() AS started,
                       p.first_name || ' ' || p.last_name AS patient_name, p.national_id, p.phone
                FROM appointments a JOIN v_patients_masked p USING (patient_id) JOIN doctors d USING (doctor_id)
                WHERE d.department_id = %s AND a.start_at >= %s::date AND a.start_at < %s::date + 1
@@ -224,6 +224,18 @@ def cancel_appointment(request: Request, appointment_id: int, day: Annotated[dat
     except psycopg.errors.RaiseException as error:
         return redirect(request, url, error_text(error), "error")
     return redirect(request, url, "Randevu iptal edildi, saat yeniden açıldı.")
+
+
+@app.post("/appointments/{appointment_id}/no-show")
+def mark_no_show(request: Request, appointment_id: int, day: Annotated[date, Form()], department: Annotated[int, Form()],
+                 user=require("secretary", "admin")):
+    url = "/appointments?" + urlencode({"day": day, "department": department})
+    try:
+        with connect(user) as conn:
+            conn.execute("CALL mark_no_show(%s)", (appointment_id,))
+    except psycopg.errors.RaiseException as error:
+        return redirect(request, url, error_text(error), "error")
+    return redirect(request, url, "Hasta gelmedi olarak işaretlendi.")
 
 
 # --- Patients --------------------------------------------------------------

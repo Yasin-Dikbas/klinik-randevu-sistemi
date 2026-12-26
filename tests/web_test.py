@@ -53,11 +53,20 @@ with TestClient(app) as anonymous:
     page = desk.post(f"/appointments/{appointment_id}/cancel", data={"day": day, "department": department, "reason": "Hasta talebi"}).text
     assert "iptal edildi" in page and page.count('class="slot free"') == 84
 
+    missed = sql(f"""INSERT INTO appointments (patient_id, doctor_id, start_at, end_at)
+                     VALUES ({patient_id}, {doctor_id}, '2020-01-06 09:00', '2020-01-06 09:20') RETURNING appointment_id""")
+    place = {"day": "2020-01-06", "department": department}
+    assert "data-started" in desk.get("/appointments", params=place).text
+    page = desk.post(f"/appointments/{missed}/no-show", data=place).text
+    assert "gelmedi olarak işaretlendi" in page and "<small>Gelmedi</small>" in page
+    assert "Yalnızca saati gelmiş" in desk.post(f"/appointments/{missed}/no-show", data=place).text
+
     visit = sql(f"""INSERT INTO appointments (patient_id, doctor_id, start_at, end_at)
                     VALUES ({patient_id}, {doctor_id}, CURRENT_DATE + TIME '00:10', CURRENT_DATE + TIME '00:30') RETURNING appointment_id""")
     foreign = sql(f"SELECT min(appointment_id) FROM appointments WHERE doctor_id <> {doctor_id}")
     doctor = login(doctor_user)
     assert doctor.get("/appointments").status_code == 403
+    assert doctor.post(f"/appointments/{missed}/no-show", data=place).status_code == 403
     assert doctor.get("/calendar").status_code == 200
     assert doctor.get(f"/visits/{foreign}").status_code == 404
     assert "99999999901" in doctor.get(f"/visits/{visit}").text

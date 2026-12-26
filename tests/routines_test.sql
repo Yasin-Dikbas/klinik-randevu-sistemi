@@ -46,6 +46,8 @@ BEGIN
     EXCEPTION WHEN raise_exception THEN NULL; END;
     BEGIN CALL cancel_appointment(v_appt, ' '); ASSERT false, 'empty reason';
     EXCEPTION WHEN raise_exception THEN NULL; END;
+    BEGIN CALL mark_no_show(v_appt); ASSERT false, 'future no-show';
+    EXCEPTION WHEN raise_exception THEN NULL; END;
     CALL cancel_appointment(v_appt, 'Hasta talebi');
     BEGIN CALL cancel_appointment(v_appt, 'again'); ASSERT false, 'double cancel';
     EXCEPTION WHEN raise_exception THEN NULL; END;
@@ -53,6 +55,13 @@ BEGIN
 
     INSERT INTO appointments (patient_id, doctor_id, start_at, end_at)
     VALUES (v_p1, v_doctor, '2020-01-06 10:00', '2020-01-06 10:20') RETURNING appointment_id INTO v_past;
+    BEGIN
+        CALL mark_no_show(v_past);
+        ASSERT (SELECT status = 'no_show' FROM appointments WHERE appointment_id = v_past), 'no-show';
+        BEGIN CALL mark_no_show(v_past); ASSERT false, 'double no-show';
+        EXCEPTION WHEN raise_exception THEN NULL; END;
+        RAISE EXCEPTION 'undo' USING ERRCODE = 'P0002';
+    EXCEPTION WHEN no_data_found THEN NULL; END;
     CALL complete_examination(v_past, 'Baş ağrısı', 'Migren', NULL, v_exam);
     ASSERT (SELECT status = 'completed' FROM appointments WHERE appointment_id = v_past), 'completed';
     BEGIN CALL create_prescription(v_exam, '[]', v_count); ASSERT false, 'empty prescription';
