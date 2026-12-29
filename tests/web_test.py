@@ -88,5 +88,49 @@ with TestClient(app) as anonymous:
     assert "sekreter1" in page and "Migren" not in page and "99999999901" not in page
     assert "99999999901" in admin.post("/patients/search", data={"q": "99999999901"}).text
     assert admin.get(f"/visits/{visit}").status_code == 403
+
+    # Patient editing
+    assert desk.get(f"/patients/{patient_id}/edit").status_code == 403
+    assert "99999999901" in admin.get(f"/patients/{patient_id}/edit").text
+    page = admin.post(f"/patients/{patient_id}/edit", data={**patient, "phone": "05000000009"}).text
+    assert "güncellendi" in page and "0500*****09" in page
+    assert "Telefon 05 ile" in admin.post(f"/patients/{patient_id}/edit", data={**patient, "phone": "123"}).text
+    assert "Randevusu olan hasta silinemez" in admin.post(f"/patients/{patient_id}/delete").text
+    assert admin.get("/patients/0/edit").status_code == 404
+    page = admin.post("/patients", data={**patient, "national_id": "99999999902"})
+    assert "Hasta silindi" in admin.post(f"/patients/{page.url.params['created']}/delete").text
+
+    # Management
+    assert desk.get("/management/doctors").status_code == 403 and doctor.get("/management/users").status_code == 403
+    assert desk.post("/management/users", data=dict(username="x.y", password="Demo1234!", role="admin")).status_code == 403
+    assert admin.get("/management/x").status_code == 404
+    assert "Bölüm eklendi" in admin.post("/management/departments", data={"name": "Test Bölümü", "floor": 5}).text
+    assert "zaten var" in admin.post("/management/departments", data={"name": "Test Bölümü", "floor": 5}).text
+    new_department = sql("SELECT department_id FROM departments WHERE name = 'Test Bölümü'")
+    new_doctor = dict(department_id=new_department, license_no="DR-T1", title="Dr.", first_name="Yeni", last_name="Doktor",
+                      username="yeni.doktor", password="Demo1234!")
+    assert "en az 8" in admin.post("/management/doctors", data={**new_doctor, "password": "kısa"}).text
+    assert "Doktor eklendi" in admin.post("/management/doctors", data=new_doctor).text
+    assert "Doktoru olan bölüm silinemez" in admin.post(f"/management/departments/{new_department}/delete").text
+    assert "Dr. Yeni Doktor" in desk.get("/appointments", params={"day": day, "department": new_department}).text
+    new_login = login("yeni.doktor")
+    assert new_login.get("/calendar").url.path == "/calendar"
+    new_id = sql("SELECT doctor_id FROM doctors WHERE license_no = 'DR-T1'")
+    assert "yaklaşan randevuları var" in admin.post(f"/management/doctors/{doctor_id}/active", data={"active": "false"}).text
+    assert "pasif yapıldı" in admin.post(f"/management/doctors/{new_id}/active", data={"active": "false"}).text
+    assert new_login.get("/calendar").url.path == "/login", "deactivation must end the open session"
+    assert "yeniden etkin" in admin.post(f"/management/doctors/{new_id}/active", data={"active": "true"}).text
+    medicine = dict(barcode="8699999999999", name="Test İlacı", form="tablet", strength="1 mg")
+    assert "İlaç eklendi" in admin.post("/management/medicines", data=medicine).text
+    assert "Barkod 13 haneli" in admin.post("/management/medicines", data={**medicine, "barcode": "1", "name": "B"}).text
+    medicine_id = sql("SELECT medicine_id FROM medicines WHERE barcode = '8699999999999'")
+    assert "İlaç silindi" in admin.post(f"/management/medicines/{medicine_id}/delete").text
+    assert "Reçetelerde kullanılan ilaç silinemez" in admin.post("/management/medicines/1/delete").text
+    assert "Tüm alanları doldurun" in admin.post("/management/medicines", data={**medicine, "name": " "}).text
+    assert "Kullanıcı eklendi" in admin.post("/management/users", data=dict(username="sekreter9", password="Demo1234!", role="secretary")).text
+    assert login("sekreter9").get("/appointments").url.path == "/appointments"
+    own_id = sql("SELECT user_id FROM app_users WHERE username = 'admin'")
+    assert "Kendi hesabınızı" in admin.post(f"/management/users/{own_id}/active", data={"active": "false"}).text
+    assert "Demo1234!" not in admin.get("/audit").text and "Doktor #" in admin.get("/audit").text
     assert admin.post("/logout").url.path == "/login" and admin.get("/audit").url.path == "/login"
 print("PASS  web app")

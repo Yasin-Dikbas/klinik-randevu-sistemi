@@ -1,0 +1,44 @@
+{% extends 'base.html' %}{% from '_icon.html' import icon %}
+{% block title %}Yönetim{% endblock %}
+{% macro toggle(url, active) %}<form method="post" action="{{ url }}"><input type="hidden" name="active" value="{{ 'false' if active else 'true' }}"><button class="quiet">{{ 'Pasif yap' if active else 'Etkinleştir' }}</button></form>{% endmacro %}
+{% macro remove(url, question) %}<form method="post" action="{{ url }}" data-confirm="{{ question }}"><button class="quiet">Sil</button></form>{% endmacro %}
+{% macro state(active) %}<span class="tag {{ 'scheduled' if active else 'completed' }}">{{ 'Etkin' if active else 'Pasif' }}</span>{% endmacro %}
+{% macro account() %}<label>Kullanıcı adı<input name="username" value="{{ form.username or '' }}" pattern="[a-z0-9._]{3,50}" title="3-50 karakter: küçük harf, rakam, nokta, alt çizgi" maxlength="50" autocomplete="off" required></label>
+  <label>Şifre<input type="password" name="password" minlength="8" title="En az 8 karakter" autocomplete="new-password" required></label>{% endmacro %}
+{% block content %}
+<div class="head"><h1>Yönetim</h1></div>
+<nav class="tabs" aria-label="Yönetim bölümleri">{% for key, label in {'doctors': 'Doktorlar', 'departments': 'Bölümler', 'medicines': 'İlaçlar', 'users': 'Kullanıcılar'}.items() %}<a href="/management/{{ key }}" {% if key == section %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+<details class="add" {% if form %}open{% endif %}><summary>{{ {'doctors': 'Yeni doktor', 'departments': 'Yeni bölüm', 'medicines': 'Yeni ilaç', 'users': 'Yeni kullanıcı'}[section] }}</summary>
+<form class="fields" method="post" action="/management/{{ section }}">
+{% if section == 'doctors' %}
+  <label>Unvan<select name="title" required>{% for t in TITLES %}<option {% if form.title == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Bölüm<select name="department_id" required>{% for d in departments %}<option value="{{ d.department_id }}" {% if form.department_id == d.department_id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></label>
+  <label>Ad<input name="first_name" value="{{ form.first_name or '' }}" maxlength="50" required></label>
+  <label>Soyad<input name="last_name" value="{{ form.last_name or '' }}" maxlength="50" required></label>
+  <label>Diploma no<input name="license_no" value="{{ form.license_no or '' }}" maxlength="20" placeholder="DR-00041" required></label>
+  {{ account() }}
+{% elif section == 'departments' %}
+  <label>Bölüm adı<input name="name" value="{{ form.name or '' }}" maxlength="100" required></label>
+  <label>Kat<input type="number" name="floor" value="{{ form.floor if form.floor is defined else 0 }}" min="-2" max="20" required></label>
+{% elif section == 'medicines' %}
+  <label>İlaç adı<input name="name" value="{{ form.name or '' }}" maxlength="100" required></label>
+  <label>Form<select name="form" required>{% for key, label in FORMS.items() %}<option value="{{ key }}" {% if form.form == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label>Doz<input name="strength" value="{{ form.strength or '' }}" maxlength="30" placeholder="500 mg" required></label>
+  <label>Barkod<input name="barcode" value="{{ form.barcode or '' }}" inputmode="numeric" pattern="[0-9]{13}" title="13 haneli numara" maxlength="13" required></label>
+{% else %}
+  <label>Rol<select name="role" required><option value="secretary">Sekreter</option><option value="admin" {% if form.role == 'admin' %}selected{% endif %}>Yönetici</option></select></label>
+  {{ account() }}
+{% endif %}
+  <div class="actions"><button>Kaydet</button></div>
+</form></details>
+<div class="scroll"><table class="list">
+{% if section == 'doctors' %}<thead><tr><th>Doktor</th><th>Bölüm</th><th>Diploma no</th><th>Kullanıcı adı</th><th>Durum</th><th><span class="sr">İşlem</span></th></tr></thead>
+<tbody>{% for r in rows %}<tr><td><strong>{{ r.name }}</strong></td><td>{{ r.department }}</td><td class="code">{{ r.license_no }}</td><td>{{ r.username or '–' }}</td><td>{{ state(r.is_active) }}</td><td class="n">{{ toggle('/management/doctors/%d/active' % r.doctor_id, r.is_active) }}</td></tr>{% endfor %}</tbody>
+{% elif section == 'departments' %}<thead><tr><th>Bölüm</th><th class="n">Kat</th><th class="n">Doktor sayısı</th><th><span class="sr">İşlem</span></th></tr></thead>
+<tbody>{% for r in rows %}<tr><td><strong>{{ r.name }}</strong></td><td class="n">{{ r.floor }}</td><td class="n">{{ r.doctor_count }}</td><td class="n">{{ remove('/management/departments/%d/delete' % r.department_id, 'Bölüm silinsin mi?') }}</td></tr>{% endfor %}</tbody>
+{% elif section == 'medicines' %}<thead><tr><th>İlaç</th><th>Form</th><th>Doz</th><th>Barkod</th><th><span class="sr">İşlem</span></th></tr></thead>
+<tbody>{% for r in rows %}<tr><td><strong>{{ r.name }}</strong></td><td>{{ FORMS[r.form] }}</td><td>{{ r.strength }}</td><td class="code">{{ r.barcode }}</td><td class="n">{{ remove('/management/medicines/%d/delete' % r.medicine_id, 'İlaç silinsin mi?') }}</td></tr>{% endfor %}</tbody>
+{% else %}<thead><tr><th>Kullanıcı adı</th><th>Rol</th><th>Oluşturulma</th><th>Durum</th><th><span class="sr">İşlem</span></th></tr></thead>
+<tbody>{% for r in rows %}<tr><td><strong>{{ r.username }}</strong></td><td>{{ ROLE_NAMES[r.role] }}</td><td>{{ r.created_at|day }}</td><td>{{ state(r.is_active) }}</td><td class="n">{% if r.user_id != user.user_id %}{{ toggle('/management/users/%d/active' % r.user_id, r.is_active) }}{% endif %}</td></tr>{% endfor %}</tbody>{% endif %}
+</table></div>
+{% endblock %}

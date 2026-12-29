@@ -1,6 +1,9 @@
 document.querySelectorAll('[data-autosubmit]').forEach(form =>
   form.addEventListener('change', () => form.reportValidity() && form.submit()));
 
+document.querySelectorAll('[data-confirm]').forEach(form =>
+  form.addEventListener('submit', event => confirm(form.dataset.confirm) || event.preventDefault()));
+
 const dialog = document.getElementById('cancel-dialog');
 if (dialog) {
   document.querySelectorAll('[data-cancel]').forEach(button => button.addEventListener('click', () => {

@@ -93,6 +93,11 @@ dialog form{display:grid;gap:16px}
 /* Last in the markup so that Enter in the reason field still cancels. */
 dialog .no-show{order:-1;margin-right:auto}
 dialog .no-show[hidden]{display:none}
+.tabs{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto}
+.add{margin:0 0 24px}
+.add .fields{padding:12px 0 8px}
+.list .tag{margin-left:0}
+.list td .quiet{min-height:36px}
 
 /* Patient and visit */
 .facts{display:flex;flex-wrap:wrap;gap:16px 40px;padding:16px 20px;margin-bottom:32px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}

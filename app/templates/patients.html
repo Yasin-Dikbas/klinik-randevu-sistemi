@@ -8,5 +8,5 @@
   <label>Hasta adı veya TC kimlik no<input type="search" name="q" value="{{ q }}" minlength="2" autocomplete="off" required></label>
   <button>{{ icon('search') }}Hasta ara</button>
 </form>
-{% with action = 'open' if user.role == 'doctor' else '' %}{% include '_patient_table.html' %}{% endwith %}
+{% with action = {'doctor': 'open', 'admin': 'edit'}.get(user.role, '') %}{% include '_patient_table.html' %}{% endwith %}
 {% endblock %}

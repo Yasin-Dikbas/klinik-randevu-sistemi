@@ -19,10 +19,10 @@
       {% if user.role == 'admin' %}{{ link('/dashboard', 'chart', 'Genel bakış') }}{% endif %}
       {% if user.role == 'doctor' %}{{ link('/calendar', 'calendar', 'Takvimim') }}{{ link('/patients', 'people', 'Hastalarım') }}
       {% else %}{{ link('/appointments', 'calendar', 'Randevular') }}{{ link('/patients', 'people', 'Hastalar') }}{% endif %}
-      {% if user.role == 'admin' %}{{ link('/audit', 'log', 'İşlem kaydı') }}{% endif %}
+      {% if user.role == 'admin' %}{{ link('/management', 'manage', 'Yönetim') }}{{ link('/audit', 'log', 'İşlem kaydı') }}{% endif %}
     </nav>
     <form class="who" method="post" action="/logout">
-      <div><strong>{{ user.display_name }}</strong><span>{{ {'admin': 'Yönetici', 'doctor': 'Doktor', 'secretary': 'Sekreter'}[user.role] }}</span></div>
+      <div><strong>{{ user.display_name }}</strong><span>{{ ROLE_NAMES[user.role] }}</span></div>
       <button class="quiet" title="Çıkış yap" aria-label="Çıkış yap">{{ icon('out') }}</button>
     </form>
   </header>

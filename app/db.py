@@ -30,6 +30,10 @@ pool = ConnectionPool(
 )
 
 
+class LoginRequired(Exception):
+    pass
+
+
 def authenticate(username, password):
     with pool.connection() as conn:
         return conn.execute("SELECT * FROM authenticate(%s, %s)", (username, password)).fetchone()
@@ -39,6 +43,8 @@ def authenticate(username, password):
 def connect(user):
     """One transaction running with the privileges of the logged-in user."""
     with pool.connection() as conn:
+        if not conn.execute("SELECT is_user_active(%s) AS ok", (user["user_id"],)).fetchone()["ok"]:
+            raise LoginRequired
         conn.execute(f"SET LOCAL ROLE {ROLES[user['role']]}")
         conn.execute("SELECT set_config('clinic.user_id', %s, true)", (str(user["user_id"]),))
         yield conn

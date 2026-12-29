@@ -4,11 +4,12 @@ BEGIN;
 DO $$
 DECLARE
     v_user int := (SELECT user_id FROM app_users WHERE username = 'sekreter1');
-    v_doctor int; v_p1 int; v_p2 int; v_appt int; v_past int; v_exam int; v_rx int; v_count int; v_slots int; v_doctor2 int; v_items jsonb;
+    v_doctor int; v_p1 int; v_p2 int; v_appt int; v_past int; v_exam int; v_rx int; v_count int; v_slots int; v_doctor2 int; v_dept int; v_items jsonb;
     v_day date := date_trunc('week', CURRENT_DATE)::date + 42;
     v_start timestamptz := v_day + TIME '09:00';
 BEGIN
     SELECT min(doctor_id) INTO v_doctor2 FROM doctors;
+    SELECT min(department_id) INTO v_dept FROM departments;
     SELECT jsonb_agg(jsonb_build_object('medicine_id', medicine_id, 'dose', '1 tablet', 'times_per_day', 2, 'duration_days', 7))
     INTO v_items FROM (SELECT medicine_id FROM medicines ORDER BY 1 LIMIT 2) m;
     PERFORM set_config('clinic.user_id', v_user::text, true);
@@ -83,6 +84,23 @@ BEGIN
     UPDATE patients SET phone = phone WHERE patient_id = v_p1;
     ASSERT (SELECT count(*) = v_count FROM audit_log), 'no-op update is not logged';
     DELETE FROM patients WHERE patient_id = (SELECT patient_id FROM patients p WHERE NOT EXISTS (SELECT FROM appointments a WHERE a.patient_id = p.patient_id) LIMIT 1);
+
+    CALL create_doctor(v_dept, 'T-2', 'Dr.', 'Yeni', 'Doktor', 'yeni.doktor', 'Demo1234!', v_doctor2);
+    ASSERT (SELECT role = 'doctor' AND display_name = 'Dr. Yeni Doktor' FROM authenticate('yeni.doktor', 'Demo1234!')), 'new doctor can log in';
+    BEGIN CALL create_doctor(v_dept, 'T-2', 'Dr.', 'A', 'B', 'baska.doktor', 'Demo1234!', v_count);
+        ASSERT false, 'duplicate license'; EXCEPTION WHEN unique_violation THEN NULL; END;
+    ASSERT NOT EXISTS (SELECT FROM app_users WHERE username = 'baska.doktor'), 'login left behind';
+    BEGIN CALL create_user('kisa.sifre', '1234567', 'secretary', v_count); ASSERT false, 'short password';
+    EXCEPTION WHEN raise_exception THEN NULL; END;
+    CALL create_appointment(v_p1, v_doctor2, v_start + INTERVAL '2 hours', v_appt);
+    BEGIN CALL set_doctor_active(v_doctor2, false); ASSERT false, 'doctor with upcoming appointments';
+    EXCEPTION WHEN raise_exception THEN NULL; END;
+    CALL cancel_appointment(v_appt, 'test');
+    CALL set_doctor_active(v_doctor2, false);
+    ASSERT NOT EXISTS (SELECT FROM authenticate('yeni.doktor', 'Demo1234!')), 'inactive doctor cannot log in';
+    ASSERT (SELECT NOT is_user_active(user_id) FROM doctors WHERE doctor_id = v_doctor2), 'open session ends';
+    BEGIN CALL set_user_active(v_user, false); ASSERT false, 'own account';
+    EXCEPTION WHEN raise_exception THEN NULL; END;
     RAISE NOTICE 'PASS  functions, views, procedures and triggers';
 END $$;
 ROLLBACK;

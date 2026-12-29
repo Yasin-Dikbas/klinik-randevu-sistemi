@@ -28,6 +28,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = clinic, public, pg_temp A
       AND u.password_hash = crypt(p_password, u.password_hash)
 $$;
 
+-- Checked on every request, so a deactivated account also loses its open sessions.
+CREATE OR REPLACE FUNCTION is_user_active(p_user_id integer)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = clinic, pg_temp AS $$
+    SELECT EXISTS (SELECT FROM app_users WHERE user_id = p_user_id AND is_active)
+$$;
+
 CREATE OR REPLACE FUNCTION current_doctor_id()
 RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path = clinic, pg_temp AS $$
     SELECT doctor_id FROM doctors WHERE user_id = current_app_user_id()
@@ -46,7 +52,7 @@ REVOKE ALL ON ALL TABLES IN SCHEMA clinic FROM clinic_app, clinic_admin, clinic_
 
 GRANT CONNECT ON DATABASE clinic TO clinic_app;
 GRANT USAGE ON SCHEMA clinic TO clinic_app, clinic_admin, clinic_doctor, clinic_secretary;
-GRANT EXECUTE ON FUNCTION authenticate TO clinic_app;
+GRANT EXECUTE ON FUNCTION authenticate, is_user_active TO clinic_app;
 GRANT EXECUTE ON FUNCTION calculate_age, mask_national_id, mask_phone, normalize_name, current_app_user_id, current_doctor_id
     TO clinic_admin, clinic_doctor, clinic_secretary;
 GRANT SELECT ON departments, doctors TO clinic_admin, clinic_doctor, clinic_secretary;
@@ -74,7 +80,8 @@ GRANT SELECT, INSERT, UPDATE (status, cancel_reason) ON appointments TO clinic_a
 GRANT SELECT (user_id, username, role, is_active, created_at), INSERT, UPDATE ON app_users TO clinic_admin;
 GRANT SELECT ON audit_log, v_patients_masked, v_daily_appointments, v_doctor_workload, v_department_stats TO clinic_admin;
 GRANT EXECUTE ON FUNCTION available_slots, find_patient TO clinic_admin;
-GRANT EXECUTE ON PROCEDURE create_appointment, cancel_appointment, mark_no_show TO clinic_admin;
+GRANT EXECUTE ON PROCEDURE create_appointment, cancel_appointment, mark_no_show,
+    create_user, create_doctor, set_doctor_active, set_user_active TO clinic_admin;
 
 ALTER TABLE patients           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE appointments       ENABLE ROW LEVEL SECURITY;

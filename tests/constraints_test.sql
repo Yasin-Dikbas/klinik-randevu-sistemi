@@ -53,6 +53,14 @@ SELECT pg_temp.expect('ex_appointments_doctor_overlap',
   format($$INSERT INTO appointments (patient_id, doctor_id, start_at, end_at) VALUES (%s,%s,'2030-01-07 10:15','2030-01-07 10:45')$$, :p2, :d1));
 SELECT pg_temp.expect('ex_appointments_patient_overlap',
   format($$INSERT INTO appointments (patient_id, doctor_id, start_at, end_at) VALUES (%s,%s,'2030-01-07 10:15','2030-01-07 10:45')$$, :p1, :d2));
+SELECT pg_temp.expect('tg_examinations_completed',
+  $$INSERT INTO examinations (appointment_id, complaint, diagnosis) SELECT appointment_id, 'x', 'y' FROM appointments WHERE start_at = '2030-01-07 10:00'$$);
+SELECT pg_temp.expect('tg_examinations_completed',
+  $$UPDATE appointments SET status = 'no_show' WHERE appointment_id = (SELECT min(appointment_id) FROM examinations)$$);
+SELECT pg_temp.expect('tg_prescriptions_items',
+  $$INSERT INTO prescriptions (examination_id, prescription_no) SELECT min(examination_id), 'T-1' FROM examinations; SET CONSTRAINTS ALL IMMEDIATE$$);
+SELECT pg_temp.expect('tg_prescriptions_items',
+  $$DELETE FROM prescription_items WHERE prescription_id = (SELECT min(prescription_id) FROM prescriptions); SET CONSTRAINTS ALL IMMEDIATE$$);
 
 -- Must succeed: back-to-back slot, then reuse of a cancelled slot.
 INSERT INTO appointments (patient_id, doctor_id, start_at, end_at)

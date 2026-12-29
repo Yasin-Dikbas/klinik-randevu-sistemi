@@ -75,3 +75,55 @@ BEGIN
         RAISE EXCEPTION 'Reçetede en az bir ilaç olmalıdır.' USING ERRCODE = 'P0001';
     END IF;
 END $$;
+
+CREATE OR REPLACE PROCEDURE create_user(p_username text, p_password text, p_role text, INOUT p_user_id integer DEFAULT NULL)
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF length(coalesce(p_password, '')) < 8 THEN
+        RAISE EXCEPTION 'Şifre en az 8 karakter olmalıdır.' USING ERRCODE = 'P0001';
+    END IF;
+    INSERT INTO app_users (username, password_hash, role)
+    VALUES (p_username, crypt(p_password, gen_salt('bf', 8)), p_role)
+    RETURNING user_id INTO p_user_id;
+END $$;
+
+-- Creates the login account and the doctor together, or neither.
+CREATE OR REPLACE PROCEDURE create_doctor(
+    p_department_id integer, p_license_no text, p_title text, p_first_name text, p_last_name text,
+    p_username text, p_password text, INOUT p_doctor_id integer DEFAULT NULL)
+LANGUAGE plpgsql AS $$
+DECLARE v_user_id integer;
+BEGIN
+    CALL create_user(p_username, p_password, 'doctor', v_user_id);
+    INSERT INTO doctors (user_id, department_id, license_no, title, first_name, last_name)
+    VALUES (v_user_id, p_department_id, p_license_no, p_title, p_first_name, p_last_name)
+    RETURNING doctor_id INTO p_doctor_id;
+END $$;
+
+-- Doctors are never deleted, so that their past appointments keep a valid reference.
+CREATE OR REPLACE PROCEDURE set_doctor_active(p_doctor_id integer, p_active boolean)
+LANGUAGE plpgsql AS $$
+DECLARE v_user_id integer;
+BEGIN
+    IF NOT p_active AND EXISTS (
+        SELECT FROM appointments WHERE doctor_id = p_doctor_id AND status = 'scheduled' AND start_at > now()) THEN
+        RAISE EXCEPTION 'Doktorun yaklaşan randevuları var. Önce bu randevuları iptal edin.' USING ERRCODE = 'P0001';
+    END IF;
+    UPDATE doctors SET is_active = p_active WHERE doctor_id = p_doctor_id RETURNING user_id INTO v_user_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Doktor bulunamadı.' USING ERRCODE = 'P0001';
+    END IF;
+    UPDATE app_users SET is_active = p_active WHERE user_id = v_user_id;
+END $$;
+
+CREATE OR REPLACE PROCEDURE set_user_active(p_user_id integer, p_active boolean)
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF p_user_id = current_app_user_id() THEN
+        RAISE EXCEPTION 'Kendi hesabınızı kapatamazsınız.' USING ERRCODE = 'P0001';
+    END IF;
+    UPDATE app_users SET is_active = p_active WHERE user_id = p_user_id;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Kullanıcı bulunamadı.' USING ERRCODE = 'P0001';
+    END IF;
+END $$;

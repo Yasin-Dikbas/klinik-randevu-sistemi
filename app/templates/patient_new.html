@@ -1,8 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}Yeni hasta{% endblock %}
+{% block title %}{{ 'Hasta bilgilerini düzenle' if patient_id else 'Yeni hasta' }}{% endblock %}
 {% block content %}
-<div class="head"><h1>Yeni hasta</h1></div>
-<form class="fields" method="post" action="/patients">
+<div class="head"><h1>{{ 'Hasta bilgilerini düzenle' if patient_id else 'Yeni hasta' }}</h1>
+  {% if patient_id %}<form method="post" action="/patients/{{ patient_id }}/delete" data-confirm="Hasta kaydı silinsin mi?"><button class="danger">Hastayı sil</button></form>{% endif %}</div>
+<form class="fields" method="post" action="{{ '/patients/%d/edit' % patient_id if patient_id else '/patients' }}">
   {% if doctor_id and start %}<input type="hidden" name="doctor_id" value="{{ doctor_id }}"><input type="hidden" name="start" value="{{ start.isoformat() }}">{% endif %}
   <label>Ad<input name="first_name" value="{{ form.first_name or '' }}" maxlength="50" required></label>
   <label>Soyad<input name="last_name" value="{{ form.last_name or '' }}" maxlength="50" required></label>
@@ -12,6 +13,6 @@
   <label>Cinsiyet<select name="gender" required><option value="">Seçin</option><option value="F" {% if form.gender == 'F' %}selected{% endif %}>Kadın</option><option value="M" {% if form.gender == 'M' %}selected{% endif %}>Erkek</option></select></label>
   <label>Kan grubu (isteğe bağlı)<select name="blood_type"><option value="">Bilinmiyor</option>{% for b in ['A+','A-','B+','B-','AB+','AB-','0+','0-'] %}<option {% if form.blood_type == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></label>
   <label>E-posta (isteğe bağlı)<input type="email" name="email" value="{{ form.email or '' }}" maxlength="120"></label>
-  <div class="actions"><button>Hastayı kaydet</button></div>
+  <div class="actions"><button>{{ 'Değişiklikleri kaydet' if patient_id else 'Hastayı kaydet' }}</button></div>
 </form>
 {% endblock %}

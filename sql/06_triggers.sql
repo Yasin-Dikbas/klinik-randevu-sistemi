@@ -33,3 +33,43 @@ CREATE OR REPLACE TRIGGER trg_examinations_audit AFTER INSERT OR UPDATE OR DELET
     FOR EACH ROW EXECUTE FUNCTION write_audit_log('examination_id');
 CREATE OR REPLACE TRIGGER trg_prescriptions_audit AFTER INSERT OR UPDATE OR DELETE ON prescriptions
     FOR EACH ROW EXECUTE FUNCTION write_audit_log('prescription_id');
+CREATE OR REPLACE TRIGGER trg_doctors_audit AFTER INSERT OR UPDATE OR DELETE ON doctors
+    FOR EACH ROW EXECUTE FUNCTION write_audit_log('doctor_id');
+
+-- Rules that span two tables, which a CHECK constraint cannot express. They report a constraint name like one.
+-- SECURITY DEFINER: the rule must hold even when the caller cannot read the other table.
+CREATE OR REPLACE FUNCTION check_examination_appointment() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = clinic, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM examinations e JOIN appointments a USING (appointment_id)
+               WHERE a.appointment_id = NEW.appointment_id AND a.status <> 'completed') THEN
+        RAISE EXCEPTION 'Muayene yalnızca tamamlanmış bir randevuya bağlı olabilir.'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'tg_examinations_completed';
+    END IF;
+    RETURN NULL;
+END $$;
+
+CREATE OR REPLACE TRIGGER trg_examinations_completed AFTER INSERT OR UPDATE OF appointment_id ON examinations
+    FOR EACH ROW EXECUTE FUNCTION check_examination_appointment();
+CREATE OR REPLACE TRIGGER trg_appointments_completed AFTER UPDATE OF status ON appointments
+    FOR EACH ROW EXECUTE FUNCTION check_examination_appointment();
+
+CREATE OR REPLACE FUNCTION check_prescription_items() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = clinic, pg_temp AS $$
+DECLARE v_id integer := CASE TG_OP WHEN 'INSERT' THEN NEW.prescription_id ELSE OLD.prescription_id END;
+BEGIN
+    IF EXISTS (SELECT FROM prescriptions WHERE prescription_id = v_id)
+       AND NOT EXISTS (SELECT FROM prescription_items WHERE prescription_id = v_id) THEN
+        RAISE EXCEPTION 'Reçetede en az bir ilaç olmalıdır.'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'tg_prescriptions_items';
+    END IF;
+    RETURN NULL;
+END $$;
+
+-- Deferred to COMMIT: the prescription row has to exist before its items can be added.
+DROP TRIGGER IF EXISTS trg_prescriptions_items ON prescriptions;
+CREATE CONSTRAINT TRIGGER trg_prescriptions_items AFTER INSERT ON prescriptions
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_prescription_items();
+DROP TRIGGER IF EXISTS trg_prescription_items_last ON prescription_items;
+CREATE CONSTRAINT TRIGGER trg_prescription_items_last AFTER DELETE ON prescription_items
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION check_prescription_items();

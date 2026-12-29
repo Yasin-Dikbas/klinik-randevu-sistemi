@@ -2,7 +2,7 @@ import os
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 import psycopg
@@ -15,14 +15,16 @@ from psycopg.types.json import Jsonb
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from .db import authenticate, connect, pool
+from .db import LoginRequired, authenticate, connect, pool
 
 BASE = Path(__file__).parent
 DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 STATUS = {"scheduled": "Planlandı", "completed": "Tamamlandı", "cancelled": "İptal", "no_show": "Gelmedi"}
 FORMS = {"tablet": "tablet", "capsule": "kapsül", "syrup": "şurup", "ampoule": "ampul", "cream": "krem", "drops": "damla", "spray": "sprey"}
-TABLES = {"patients": "Hasta", "appointments": "Randevu", "examinations": "Muayene", "prescriptions": "Reçete"}
+TABLES = {"patients": "Hasta", "appointments": "Randevu", "examinations": "Muayene", "prescriptions": "Reçete", "doctors": "Doktor"}
+TITLES = ["Dr.", "Uzm. Dr.", "Doç. Dr.", "Prof. Dr."]
+ROLE_NAMES = {"admin": "Yönetici", "doctor": "Doktor", "secretary": "Sekreter"}
 OPERATIONS = {"INSERT": "Ekleme", "UPDATE": "Güncelleme", "DELETE": "Silme"}
 HOME = {"admin": "/dashboard", "doctor": "/calendar", "secretary": "/appointments"}
 SLOTS = [f"{m // 60:02d}:{m % 60:02d}" for m in range(9 * 60, 17 * 60, 20) if not 12 * 60 <= m < 13 * 60]
@@ -33,6 +35,17 @@ CONSTRAINT_MESSAGES = {
     "ck_patients_birth_date": "Doğum tarihi geçerli değil.",
     "ck_patients_email": "E-posta adresi geçerli değil.",
     "pk_prescription_items": "Aynı ilaç reçeteye iki kez eklenemez.",
+    "fk_appointments_patient": "Randevusu olan hasta silinemez.",
+    "uq_departments_name": "Bu adda bir bölüm zaten var.",
+    "ck_departments_floor": "Kat -2 ile 20 arasında olmalıdır.",
+    "fk_doctors_department": "Doktoru olan bölüm silinemez.",
+    "uq_doctors_license_no": "Bu diploma numarasıyla kayıtlı bir doktor zaten var.",
+    "uq_app_users_username": "Bu kullanıcı adı alınmış.",
+    "ck_app_users_username": "Kullanıcı adı 3-50 karakter olmalı; küçük harf, rakam, nokta ve alt çizgi içerebilir.",
+    "uq_medicines_barcode": "Bu barkodla kayıtlı bir ilaç zaten var.",
+    "uq_medicines_product": "Bu ilaç aynı form ve dozla zaten kayıtlı.",
+    "ck_medicines_barcode": "Barkod 13 haneli olmalıdır.",
+    "fk_prescription_items_medicine": "Reçetelerde kullanılan ilaç silinemez.",
 }
 
 
@@ -55,11 +68,7 @@ templates.env.filters.update(
     num=lambda n: f"{n or 0:,}".replace(",", "."),
     dec=lambda n: "–" if n is None else str(n).replace(".", ","),
 )
-templates.env.globals.update(STATUS=STATUS, FORMS=FORMS, TABLES=TABLES, OPERATIONS=OPERATIONS, SLOTS=SLOTS)
-
-
-class LoginRequired(Exception):
-    pass
+templates.env.globals.update(STATUS=STATUS, FORMS=FORMS, TABLES=TABLES, OPERATIONS=OPERATIONS, SLOTS=SLOTS, TITLES=TITLES, ROLE_NAMES=ROLE_NAMES)
 
 
 def require(*roles):
@@ -92,6 +101,7 @@ def error_text(error):
 
 @app.exception_handler(LoginRequired)
 def login_required(request, _):
+    request.session.clear()
     return RedirectResponse("/login", 303)
 
 
@@ -277,34 +287,74 @@ def new_patient(request: Request, doctor_id: int | None = None, start: datetime 
     return render(request, "patient_new.html", form={}, doctor_id=doctor_id, start=start)
 
 
-@app.post("/patients")
-def create_patient(
-    request: Request, national_id: Annotated[str, Form()], first_name: Annotated[str, Form()], last_name: Annotated[str, Form()],
+def patient_form(
+    national_id: Annotated[str, Form()], first_name: Annotated[str, Form()], last_name: Annotated[str, Form()],
     birth_date: Annotated[date, Form()], gender: Annotated[str, Form()], phone: Annotated[str, Form()],
     blood_type: Annotated[str, Form()] = "", email: Annotated[str, Form()] = "",
-    doctor_id: Annotated[int | None, Form()] = None, start: Annotated[datetime | None, Form()] = None,
-    user=require("secretary", "admin"),
 ):
-    form = dict(national_id=national_id.strip(), first_name=first_name.strip(), last_name=last_name.strip(), birth_date=birth_date,
+    return dict(national_id=national_id.strip(), first_name=first_name.strip(), last_name=last_name.strip(), birth_date=birth_date,
                 gender=gender, blood_type=blood_type or None, phone=phone.replace(" ", ""), email=email.strip() or None)
-    error = None
+
+
+PatientForm = Annotated[dict, Depends(patient_form)]
+
+
+def save_patient(user, statement, form):
+    """Returns (patient_id, None) or (None, error message)."""
     if not form["first_name"] or not form["last_name"]:
-        error = "Ad ve soyad zorunludur."
-    else:
-        try:
-            with connect(user) as conn:
-                patient_id = conn.execute(
-                    """INSERT INTO patients (national_id, first_name, last_name, birth_date, gender, blood_type, phone, email)
-                       VALUES (%(national_id)s, %(first_name)s, %(last_name)s, %(birth_date)s, %(gender)s, %(blood_type)s, %(phone)s, %(email)s)
-                       RETURNING patient_id""", form).fetchone()["patient_id"]
-        except (psycopg.IntegrityError, psycopg.DataError) as exc:
-            error = error_text(exc)
+        return None, "Ad ve soyad zorunludur."
+    try:
+        with connect(user) as conn:
+            row = conn.execute(statement, form).fetchone()
+    except (psycopg.IntegrityError, psycopg.DataError) as error:
+        return None, error_text(error)
+    if not row:
+        raise HTTPException(404)
+    return row["patient_id"], None
+
+
+@app.post("/patients")
+def create_patient(request: Request, form: PatientForm, doctor_id: Annotated[int | None, Form()] = None,
+                   start: Annotated[datetime | None, Form()] = None, user=require("secretary", "admin")):
+    patient_id, error = save_patient(
+        user, """INSERT INTO patients (national_id, first_name, last_name, birth_date, gender, blood_type, phone, email)
+                 VALUES (%(national_id)s, %(first_name)s, %(last_name)s, %(birth_date)s, %(gender)s, %(blood_type)s, %(phone)s, %(email)s)
+                 RETURNING patient_id""", form)
     if error:
         return render(request, "patient_new.html", 409, form=form, doctor_id=doctor_id, start=start, error=error)
     if doctor_id and start:
         query = urlencode({"doctor_id": doctor_id, "start": start.isoformat(), "patient_id": patient_id})
         return redirect(request, f"/appointments/new?{query}", "Hasta kaydedildi. Randevuyu tamamlayın.")
     return redirect(request, f"/patients?created={patient_id}", "Hasta kaydedildi.")
+
+
+# Admin only: the form shows unmasked data.
+@app.get("/patients/{patient_id}/edit")
+def edit_patient(request: Request, patient_id: int, user=require("admin")):
+    with connect(user) as conn:
+        form = load_patient(conn, patient_id)
+    return render(request, "patient_new.html", form=form, patient_id=patient_id)
+
+
+@app.post("/patients/{patient_id}/edit")
+def update_patient(request: Request, patient_id: int, form: PatientForm, user=require("admin")):
+    _, error = save_patient(
+        user, """UPDATE patients SET national_id = %(national_id)s, first_name = %(first_name)s, last_name = %(last_name)s,
+                        birth_date = %(birth_date)s, gender = %(gender)s, blood_type = %(blood_type)s, phone = %(phone)s, email = %(email)s
+                 WHERE patient_id = %(patient_id)s RETURNING patient_id""", {**form, "patient_id": patient_id})
+    if error:
+        return render(request, "patient_new.html", 409, form=form, patient_id=patient_id, error=error)
+    return redirect(request, f"/patients?created={patient_id}", "Hasta bilgileri güncellendi.")
+
+
+@app.post("/patients/{patient_id}/delete")
+def delete_patient(request: Request, patient_id: int, user=require("admin")):
+    try:
+        with connect(user) as conn:
+            conn.execute("DELETE FROM patients WHERE patient_id = %s", (patient_id,))
+    except psycopg.IntegrityError as error:
+        return redirect(request, f"/patients/{patient_id}/edit", error_text(error), "error")
+    return redirect(request, "/patients", "Hasta silindi.")
 
 
 # --- Doctor ----------------------------------------------------------------
@@ -436,3 +486,111 @@ def audit(request: Request, table: str = "", user=require("admin")):
         old, new = log["old_data"] or {}, log["new_data"] or {}
         log["changes"] = [(k, old.get(k), new.get(k)) for k in new if old.get(k) != new.get(k)] if log["operation"] == "UPDATE" else []
     return render(request, "audit.html", logs=logs, table=table)
+
+
+# --- Management (admin) ----------------------------------------------------
+
+SECTIONS = {
+    "doctors": """SELECT d.doctor_id, d.title || ' ' || d.first_name || ' ' || d.last_name AS name, dep.name AS department,
+                         d.license_no, u.username, d.is_active
+                  FROM doctors d JOIN departments dep USING (department_id) LEFT JOIN app_users u USING (user_id)
+                  ORDER BY d.doctor_id DESC""",
+    "departments": """SELECT dep.*, count(d.doctor_id) AS doctor_count
+                      FROM departments dep LEFT JOIN doctors d USING (department_id) GROUP BY dep.department_id ORDER BY dep.name""",
+    "medicines": "SELECT * FROM medicines ORDER BY name, form, strength",
+    "users": """SELECT user_id, username, role, is_active, created_at FROM app_users
+                WHERE role <> 'doctor' ORDER BY role, username""",
+}
+
+
+def management_page(request, user, section, status_code=200, form=None, error=None):
+    if section not in SECTIONS:
+        raise HTTPException(404)
+    with connect(user) as conn:
+        rows = conn.execute(SECTIONS[section]).fetchall()
+        departments = conn.execute("SELECT * FROM departments ORDER BY name").fetchall()
+    return render(request, "management.html", status_code, section=section, rows=rows, departments=departments, form=form or {}, error=error)
+
+
+def manage(request, user, section, message, statement, values):
+    values = {key: value.strip() if isinstance(value, str) and key != "password" else value for key, value in values.items()}
+    if "" in values.values():
+        return management_page(request, user, section, 409, values, "Tüm alanları doldurun.")
+    try:
+        with connect(user) as conn:
+            conn.execute(statement, values)
+    except (psycopg.errors.RaiseException, psycopg.IntegrityError, psycopg.DataError) as error:
+        if "id" in values:
+            return redirect(request, f"/management/{section}", error_text(error), "error")
+        return management_page(request, user, section, 409, values, error_text(error))
+    return redirect(request, f"/management/{section}", message)
+
+
+@app.get("/management")
+def management(user=require("admin")):
+    return RedirectResponse("/management/doctors", 303)
+
+
+@app.get("/management/{section}")
+def management_section(request: Request, section: str, user=require("admin")):
+    return management_page(request, user, section)
+
+
+@app.post("/management/doctors")
+def add_doctor(
+    request: Request, department_id: Annotated[int, Form()], license_no: Annotated[str, Form()], title: Annotated[str, Form()],
+    first_name: Annotated[str, Form()], last_name: Annotated[str, Form()], username: Annotated[str, Form()],
+    password: Annotated[str, Form()], user=require("admin"),
+):
+    return manage(
+        request, user, "doctors", "Doktor eklendi.",
+        """CALL create_doctor(%(department_id)s, %(license_no)s, %(title)s, %(first_name)s, %(last_name)s,
+                              %(username)s, %(password)s, NULL)""",
+        dict(department_id=department_id, license_no=license_no, title=title, first_name=first_name, last_name=last_name,
+             username=username, password=password))
+
+
+@app.post("/management/doctors/{doctor_id}/active")
+def toggle_doctor(request: Request, doctor_id: int, active: Annotated[bool, Form()], user=require("admin")):
+    return manage(request, user, "doctors", "Doktor yeniden etkin." if active else "Doktor pasif yapıldı.",
+                  "CALL set_doctor_active(%(id)s, %(active)s)", {"id": doctor_id, "active": active})
+
+
+@app.post("/management/departments")
+def add_department(request: Request, name: Annotated[str, Form()], floor: Annotated[int, Form()], user=require("admin")):
+    return manage(request, user, "departments", "Bölüm eklendi.",
+                  "INSERT INTO departments (name, floor) VALUES (%(name)s, %(floor)s)", {"name": name, "floor": floor})
+
+
+@app.post("/management/departments/{department_id}/delete")
+def delete_department(request: Request, department_id: int, user=require("admin")):
+    return manage(request, user, "departments", "Bölüm silindi.",
+                  "DELETE FROM departments WHERE department_id = %(id)s", {"id": department_id})
+
+
+@app.post("/management/medicines")
+def add_medicine(request: Request, barcode: Annotated[str, Form()], name: Annotated[str, Form()], form: Annotated[str, Form()],
+                 strength: Annotated[str, Form()], user=require("admin")):
+    return manage(request, user, "medicines", "İlaç eklendi.",
+                  "INSERT INTO medicines (barcode, name, form, strength) VALUES (%(barcode)s, %(name)s, %(form)s, %(strength)s)",
+                  {"barcode": barcode, "name": name, "form": form, "strength": strength})
+
+
+@app.post("/management/medicines/{medicine_id}/delete")
+def delete_medicine(request: Request, medicine_id: int, user=require("admin")):
+    return manage(request, user, "medicines", "İlaç silindi.",
+                  "DELETE FROM medicines WHERE medicine_id = %(id)s", {"id": medicine_id})
+
+
+# Doctors get their account through create_doctor, so only the other two roles are offered here.
+@app.post("/management/users")
+def add_user(request: Request, username: Annotated[str, Form()], password: Annotated[str, Form()],
+             role: Annotated[Literal["admin", "secretary"], Form()], user=require("admin")):
+    return manage(request, user, "users", "Kullanıcı eklendi.", "CALL create_user(%(username)s, %(password)s, %(role)s, NULL)",
+                  {"username": username, "password": password, "role": role})
+
+
+@app.post("/management/users/{user_id}/active")
+def toggle_user(request: Request, user_id: int, active: Annotated[bool, Form()], user=require("admin")):
+    return manage(request, user, "users", "Kullanıcı yeniden etkin." if active else "Kullanıcı pasif yapıldı.",
+                  "CALL set_user_active(%(id)s, %(active)s)", {"id": user_id, "active": active})
