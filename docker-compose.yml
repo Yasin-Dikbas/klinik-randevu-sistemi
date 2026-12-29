@@ -16,9 +16,29 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./sql:/docker-entrypoint-initdb.d:ro
+      - ./demo:/demo:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "clinic"]
       start_period: 180s
+      interval: 3s
+      retries: 20
+
+  web:
+    build: .
+    container_name: clinic-web
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      SESSION_SECRET: ${SESSION_SECRET:?set it in .env}
+      TZ: Europe/Istanbul
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/login')"]
       interval: 3s
       retries: 20
 
